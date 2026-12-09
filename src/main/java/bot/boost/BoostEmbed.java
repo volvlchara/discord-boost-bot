@@ -18,7 +18,7 @@ public final class BoostEmbed {
     public static final int DEFAULT_GOAL = 14; // boosts needed for level 3
     private static final int COLOR = 0xF5C518;
     private static final int BAR_LENGTH = 16;
-    public static final int PAGE_SIZE = 8;
+    public static final int PAGE_SIZE = 10;
     private static final int FIELD_LIMIT = 1024;
 
     private BoostEmbed() {}
