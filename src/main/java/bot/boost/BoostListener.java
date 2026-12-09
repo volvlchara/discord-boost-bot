@@ -9,6 +9,7 @@ import net.dv8tion.jda.api.events.channel.ChannelDeleteEvent;
 import net.dv8tion.jda.api.events.guild.member.update.GuildMemberUpdateBoostTimeEvent;
 import net.dv8tion.jda.api.events.guild.update.GuildUpdateBoostCountEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageDeleteEvent;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
@@ -16,6 +17,7 @@ import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.requests.ErrorResponse;
 
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -29,6 +31,8 @@ public final class BoostListener extends ListenerAdapter {
     private static final long REFRESH_MINUTES = 10;
 
     private final Storage storage;
+    /** Current booster page of each server's boost message. */
+    private final Map<Long, Integer> pages = new ConcurrentHashMap<>();
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
 
     public BoostListener(Storage storage) {
@@ -107,7 +111,8 @@ public final class BoostListener extends ListenerAdapter {
             storage.get(guild.getIdLong()).goal = Math.max(1, opt.getAsInt());
             storage.save();
         }
-        channel.sendMessageEmbeds(BoostEmbed.build(guild, goalFor(guild))).setComponents(ServerLinks.rows()).queue(msg -> {
+        pages.put(guild.getIdLong(), 0);
+        channel.sendMessageEmbeds(BoostEmbed.build(guild, goalFor(guild), 0)).setComponents(ServerLinks.rows(BoostEmbed.pageCount(guild))).queue(msg -> {
             Storage.GuildSettings s = storage.get(guild.getIdLong());
             s.liveChannelId = channel.getIdLong();
             s.liveMessageId = msg.getIdLong();
@@ -129,6 +134,20 @@ public final class BoostListener extends ListenerAdapter {
             channel.deleteMessageById(messageId).queue(null, err -> { });
         }
         event.reply("Сообщение с бустами удалено. Теперь `/boosts` можно использовать в любом канале.").setEphemeral(true).queue();
+    }
+
+    @Override
+    public void onButtonInteraction(ButtonInteractionEvent event) {
+        String id = event.getComponentId();
+        if (!id.equals(ServerLinks.PREV_ID) && !id.equals(ServerLinks.NEXT_ID)) return;
+        Guild guild = event.getGuild();
+        if (guild == null) return;
+        int total = BoostEmbed.pageCount(guild);
+        int current = pages.getOrDefault(guild.getIdLong(), 0);
+        int next = Math.floorMod(current + (id.equals(ServerLinks.NEXT_ID) ? 1 : -1), total);
+        pages.put(guild.getIdLong(), next);
+        event.editMessageEmbeds(BoostEmbed.build(guild, goalFor(guild), next))
+                .setComponents(ServerLinks.rows(total)).queue();
     }
 
     @Override
@@ -177,7 +196,8 @@ public final class BoostListener extends ListenerAdapter {
             return;
         }
         long messageId = s.liveMessageId;
-        channel.editMessageEmbedsById(messageId, BoostEmbed.build(guild, goalFor(guild))).setComponents(ServerLinks.rows()).queue(null, err -> {
+        int page = Math.floorMod(pages.getOrDefault(guild.getIdLong(), 0), BoostEmbed.pageCount(guild));
+        channel.editMessageEmbedsById(messageId, BoostEmbed.build(guild, goalFor(guild), page)).setComponents(ServerLinks.rows(BoostEmbed.pageCount(guild))).queue(null, err -> {
             if (err instanceof ErrorResponseException e && e.getErrorResponse() == ErrorResponse.UNKNOWN_MESSAGE) {
                 clearLive(guild.getIdLong());
             } else {
