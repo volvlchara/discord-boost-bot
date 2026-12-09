@@ -21,11 +21,11 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class GreenDigits {
 
-    private static final String PREFIX = "boost_n";
+    private static final String PREFIX = "boost_v2n"; // bump version when the image look changes
     private static final int SIZE = 128;
     // Digit height and position inside the emoji box, tuned so it matches the "/14" heading text
-    private static final int DIGIT_HEIGHT = 62;
-    private static final int DIGIT_BOTTOM = 98;
+    private static final int DIGIT_HEIGHT = 72;
+    private static final int DIGIT_BOTTOM = 103;
     private static final int GAP = 5;
 
     private static final Map<Integer, String> EMOJI = new ConcurrentHashMap<>();
@@ -50,8 +50,8 @@ public final class GreenDigits {
                     try {
                         EMOJI.put(Integer.parseInt(name.substring(PREFIX.length())), e.getFormatted());
                     } catch (NumberFormatException ignored) { }
-                } else if (name.startsWith("boost_g")) {
-                    e.delete().queue(null, err -> { }); // old per-digit emojis from a previous version
+                } else if (name.startsWith("boost_")) {
+                    e.delete().queue(null, err -> { }); // emojis from previous versions
                 }
             }
         } catch (Exception e) {
