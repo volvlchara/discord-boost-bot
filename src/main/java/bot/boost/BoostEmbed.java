@@ -30,10 +30,16 @@ public final class BoostEmbed {
         int percent = (int) Math.min(100, Math.floor(count * 100.0 / safeGoal));
 
         StringBuilder desc = new StringBuilder();
-        desc.append("# ").append(count).append('/').append(safeGoal).append('\n');
+        desc.append("# ");
+        if (count > safeGoal) desc.append("🟢 ");
+        desc.append(count).append('/').append(safeGoal).append('\n');
         desc.append(progressBar(percent)).append("  **").append(percent).append("%**\n");
         if (count >= safeGoal) {
             desc.append("Цель достигнута!");
+            if (count > safeGoal) {
+                int extra = count - safeGoal;
+                desc.append("\n🟢 **+").append(extra).append("** ").append(plural(extra, "буст", "буста", "бустов")).append(" сверх цели");
+            }
         } else {
             int left = safeGoal - count;
             desc.append("До цели осталось ").append(left).append(' ').append(plural(left, "буст", "буста", "бустов"));
