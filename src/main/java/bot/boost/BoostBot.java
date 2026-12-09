@@ -56,6 +56,7 @@ public final class BoostBot {
         ).queue();
 
         jda.awaitReady();
+        GreenDigits.init(jda);
         listener.startAutoRefresh(jda);
         System.out.println("Бот запущен как " + jda.getSelfUser().getAsTag());
     }
