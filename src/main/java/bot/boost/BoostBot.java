@@ -37,7 +37,7 @@ public final class BoostBot {
                 .setMemberCachePolicy(MemberCachePolicy.ALL)
                 .setChunkingFilter(ChunkingFilter.ALL)
                 .setStatus(OnlineStatus.IDLE)
-                .setActivity(Activity.watching("бусты сервера"))
+                .setActivity(Activity.watching("бусты серверов LGV и More"))
                 .addEventListeners(listener)
                 .build();
 
