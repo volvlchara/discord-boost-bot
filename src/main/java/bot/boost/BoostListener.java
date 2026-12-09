@@ -107,7 +107,7 @@ public final class BoostListener extends ListenerAdapter {
             storage.get(guild.getIdLong()).goal = Math.max(1, opt.getAsInt());
             storage.save();
         }
-        channel.sendMessageEmbeds(BoostEmbed.build(guild, goalFor(guild))).queue(msg -> {
+        channel.sendMessageEmbeds(BoostEmbed.build(guild, goalFor(guild))).setComponents(ServerLinks.rows()).queue(msg -> {
             Storage.GuildSettings s = storage.get(guild.getIdLong());
             s.liveChannelId = channel.getIdLong();
             s.liveMessageId = msg.getIdLong();
@@ -177,7 +177,7 @@ public final class BoostListener extends ListenerAdapter {
             return;
         }
         long messageId = s.liveMessageId;
-        channel.editMessageEmbedsById(messageId, BoostEmbed.build(guild, goalFor(guild))).queue(null, err -> {
+        channel.editMessageEmbedsById(messageId, BoostEmbed.build(guild, goalFor(guild))).setComponents(ServerLinks.rows()).queue(null, err -> {
             if (err instanceof ErrorResponseException e && e.getErrorResponse() == ErrorResponse.UNKNOWN_MESSAGE) {
                 clearLive(guild.getIdLong());
             } else {
