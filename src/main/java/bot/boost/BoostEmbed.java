@@ -16,8 +16,7 @@ import java.util.List;
 public final class BoostEmbed {
 
     public static final int DEFAULT_GOAL = 14; // boosts needed for level 3
-    private static final int COLOR = 0xF5C518;
-    private static final int BAR_LENGTH = 16;
+    private static final int BAR_LENGTH = 10;
     public static final int PAGE_SIZE = 10;
     private static final int FIELD_LIMIT = 1024;
 
@@ -41,7 +40,7 @@ public final class BoostEmbed {
         }
 
         EmbedBuilder eb = new EmbedBuilder()
-                .setColor(COLOR)
+                .setColor(colorFor(percent))
                 .setTitle("Бусты сервера " + guild.getName())
                 .setDescription(desc.toString())
                 .addField("Уровень", levelText(guild.getBoostTier().getKey(), count), false)
@@ -55,9 +54,15 @@ public final class BoostEmbed {
         return eb.build();
     }
 
+    /** Colored bar: red below half, yellow from half, green when the goal is reached. */
     private static String progressBar(int percent) {
         int filled = (int) Math.round(percent / 100.0 * BAR_LENGTH);
-        return "`" + "█".repeat(filled) + "░".repeat(BAR_LENGTH - filled) + "`";
+        String block = percent >= 100 ? "🟩" : percent >= 50 ? "🟨" : "🟥";
+        return block.repeat(filled) + "⬛".repeat(BAR_LENGTH - filled);
+    }
+
+    private static int colorFor(int percent) {
+        return percent >= 100 ? 0x57F287 : percent >= 50 ? 0xFEE75C : 0xED4245;
     }
 
     private static String levelText(int tier, int count) {
