@@ -2,6 +2,7 @@ package bot.boost;
 
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
+import net.dv8tion.jda.api.OnlineStatus;
 import net.dv8tion.jda.api.entities.Activity;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
@@ -35,6 +36,7 @@ public final class BoostBot {
                 // Keep members cached so boosters are known without extra requests
                 .setMemberCachePolicy(MemberCachePolicy.ALL)
                 .setChunkingFilter(ChunkingFilter.ALL)
+                .setStatus(OnlineStatus.IDLE)
                 .setActivity(Activity.watching("бусты сервера"))
                 .addEventListeners(listener)
                 .build();
