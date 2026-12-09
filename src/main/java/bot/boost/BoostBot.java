@@ -12,9 +12,12 @@ import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.utils.ChunkingFilter;
 import net.dv8tion.jda.api.utils.MemberCachePolicy;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 public final class BoostBot {
+
+    private static final String TOKEN_PLACEHOLDER = "ВСТАВЬТЕ_СЮДА_ТОКЕН";
 
     public static void main(String[] args) throws Exception {
         String token = null;
@@ -23,8 +26,17 @@ public final class BoostBot {
             String v = System.getenv(key);
             if (v != null && !v.isBlank()) { token = v.trim(); break; }
         }
+        // Or from token.txt next to the jar (the file holds just the token)
         if (token == null) {
-            System.err.println("Токен бота не задан. Укажите его в переменной DISCORD_BOT_TOKEN (или BOT_TOKEN / TOKEN).");
+            Path file = Path.of("token.txt");
+            if (Files.exists(file)) {
+                String v = Files.readString(file).trim();
+                if (!v.isEmpty() && !v.equals(TOKEN_PLACEHOLDER)) token = v;
+            }
+        }
+        if (token == null) {
+            System.err.println("Токен бота не задан. Вставьте его в файл token.txt рядом с ботом "
+                    + "или в переменную DISCORD_BOT_TOKEN.");
             System.exit(1);
         }
 
