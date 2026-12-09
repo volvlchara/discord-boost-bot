@@ -16,9 +16,14 @@ import java.nio.file.Path;
 public final class BoostBot {
 
     public static void main(String[] args) throws Exception {
-        String token = System.getenv("DISCORD_BOT_TOKEN");
-        if (token == null || token.isBlank()) {
-            System.err.println("DISCORD_BOT_TOKEN не задан. Добавьте токен бота в Secrets.");
+        String token = null;
+        // Different hostings name the token variable differently
+        for (String key : new String[]{"DISCORD_BOT_TOKEN", "BOT_TOKEN", "DISCORD_TOKEN", "TOKEN"}) {
+            String v = System.getenv(key);
+            if (v != null && !v.isBlank()) { token = v.trim(); break; }
+        }
+        if (token == null) {
+            System.err.println("Токен бота не задан. Укажите его в переменной DISCORD_BOT_TOKEN (или BOT_TOKEN / TOKEN).");
             System.exit(1);
         }
 
