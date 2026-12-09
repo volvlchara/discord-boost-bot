@@ -18,12 +18,14 @@ public final class BoostEmbed {
     public static final int DEFAULT_GOAL = 14; // boosts needed for level 3
     private static final int COLOR = 0xF5C518;
     private static final int BAR_LENGTH = 16;
-    private static final int MAX_LISTED = 10;
+    public static final int PAGE_SIZE = 8;
     private static final int FIELD_LIMIT = 1024;
 
     private BoostEmbed() {}
 
-    public static MessageEmbed build(Guild guild, int goal) {
+    public static MessageEmbed build(Guild guild, int goal, int page) {
+        int pages = pageCount(guild);
+        page = Math.floorMod(page, pages);
         int count = guild.getBoostCount();
         int safeGoal = Math.max(1, goal);
         int percent = (int) Math.min(100, Math.floor(count * 100.0 / safeGoal));
@@ -43,8 +45,8 @@ public final class BoostEmbed {
                 .setTitle("Бусты сервера " + guild.getName())
                 .setDescription(desc.toString())
                 .addField("Уровень", levelText(guild.getBoostTier().getKey(), count), false)
-                .addField("Бустеры", boostersText(guild), false)
-                .setFooter("Обновлено")
+                .addField("Бустеры (" + guild.getBoosters().size() + ")", boostersText(guild, page), false)
+                .setFooter(pages > 1 ? "Страница " + (page + 1) + "/" + pages + " • Обновлено" : "Обновлено")
                 .setTimestamp(Instant.now());
 
         if (guild.getIconUrl() != null) {
@@ -67,26 +69,28 @@ public final class BoostEmbed {
         };
     }
 
-    private static String boostersText(Guild guild) {
+    /** Number of booster pages (at least 1). */
+    public static int pageCount(Guild guild) {
+        int n = guild.getBoosters().size();
+        return Math.max(1, (n + PAGE_SIZE - 1) / PAGE_SIZE);
+    }
+
+    private static String boostersText(Guild guild, int page) {
         List<Member> boosters = new ArrayList<>(guild.getBoosters());
         if (boosters.isEmpty()) return "Пока никто не бустит сервер.";
         boosters.sort(Comparator.comparing(Member::getTimeBoosted));
 
+        int from = page * PAGE_SIZE;
+        int to = Math.min(boosters.size(), from + PAGE_SIZE);
         StringBuilder sb = new StringBuilder();
-        int shown = 0;
-        for (Member m : boosters) {
-            if (shown >= MAX_LISTED) break;
+        for (int i = from; i < to; i++) {
+            Member m = boosters.get(i);
             OffsetDateTime since = m.getTimeBoosted();
-            long sinceUnix = since.toEpochSecond();
-            long renewUnix = nextRenewal(since).toEpochSecond();
-            String line = m.getAsMention() + " — с <t:" + sinceUnix + ":D> · продление ≈ <t:" + renewUnix + ":R>\n";
-            String tail = "…и ещё " + (boosters.size() - shown - 1);
-            if (sb.length() + line.length() + tail.length() + 1 > FIELD_LIMIT) break;
+            String line = (i + 1) + ". " + m.getAsMention() + " — с <t:" + since.toEpochSecond() + ":D> · продление ≈ <t:"
+                    + nextRenewal(since).toEpochSecond() + ":R>\n";
+            if (sb.length() + line.length() > FIELD_LIMIT) break;
             sb.append(line);
-            shown++;
         }
-        int rest = boosters.size() - shown;
-        if (rest > 0) sb.append("…и ещё ").append(rest);
         return sb.toString().trim();
     }
 
