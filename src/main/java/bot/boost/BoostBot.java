@@ -64,7 +64,11 @@ public final class BoostBot {
                 Commands.slash("boosts-goal", "Задать цель по бустам для сервера")
                         .setGuildOnly(true)
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
-                        .addOption(OptionType.INTEGER, "цель", "Сколько бустов нужно", true)
+                        .addOption(OptionType.INTEGER, "цель", "Сколько бустов нужно", true),
+                Commands.slash("role", "Снять с человека все роли")
+                        .setGuildOnly(true)
+                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
+                        .addOption(OptionType.USER, "человек", "С кого снять роли", true)
         ).queue();
 
         jda.awaitReady();
