@@ -65,6 +65,7 @@ public final class BoostListener extends ListenerAdapter {
         switch (event.getName()) {
             case "boosts" -> handleBoosts(event, guild);
             case "deleteboost" -> handleDelete(event, guild);
+            case "role" -> handleRole(event, guild);
             case "boosts-goal" -> {
                 int goal = Math.max(1, event.getOption("цель").getAsInt());
                 storage.get(guild.getIdLong()).goal = goal;
@@ -119,6 +120,40 @@ public final class BoostListener extends ListenerAdapter {
             storage.save();
             event.getHook().sendMessage("Готово! Сообщение с бустами будет обновляться автоматически.").queue();
         }, err -> event.getHook().sendMessage("Не получилось отправить сообщение: " + err.getMessage()).queue());
+    }
+
+    /** Removes every role the bot is allowed to remove from the chosen member. */
+    private void handleRole(SlashCommandInteractionEvent event, Guild guild) {
+        Member target = event.getOption("человек").getAsMember();
+        if (target == null) {
+            event.reply("Этого человека нет на сервере.").setEphemeral(true).queue();
+            return;
+        }
+        Member self = guild.getSelfMember();
+        if (!self.hasPermission(Permission.MANAGE_ROLES)) {
+            event.reply("У бота нет права «Управлять ролями».").setEphemeral(true).queue();
+            return;
+        }
+        java.util.List<net.dv8tion.jda.api.entities.Role> removable = new java.util.ArrayList<>();
+        java.util.List<String> skipped = new java.util.ArrayList<>();
+        for (net.dv8tion.jda.api.entities.Role r : target.getRoles()) {
+            if (r.isManaged()) continue; // roles of bots/boosts can't be removed by anyone
+            if (self.canInteract(r)) removable.add(r); else skipped.add(r.getName());
+        }
+        if (removable.isEmpty() && skipped.isEmpty()) {
+            event.reply("У " + target.getAsMention() + " нет ролей, которые можно снять.").setEphemeral(true).queue();
+            return;
+        }
+        guild.modifyMemberRoles(target, java.util.List.of(), removable)
+                .reason("/role от " + event.getUser().getName())
+                .queue(ok -> {
+                    String msg = "С " + target.getAsMention() + " снято ролей: **" + removable.size() + "**.";
+                    if (!skipped.isEmpty()) {
+                        msg += "\nНе удалось снять (эти роли выше роли бота): " + String.join(", ", skipped)
+                                + ". Перетащите роль бота выше в настройках сервера.";
+                    }
+                    event.reply(msg).setEphemeral(true).queue();
+                }, err -> event.reply("Не получилось снять роли: " + err.getMessage()).setEphemeral(true).queue());
     }
 
     private void handleDelete(SlashCommandInteractionEvent event, Guild guild) {
