@@ -42,9 +42,11 @@ public final class BoostBot {
 
         Storage storage = new Storage(Path.of("data", "settings.json"));
         BoostListener listener = new BoostListener(storage);
+        TelegramLogger telegramLogger = new TelegramLogger(Path.of("data", "telegram-chat-id.txt"));
+        listener.setTelegramLogger(telegramLogger);
 
         JDA jda = JDABuilder.createDefault(token)
-                .enableIntents(GatewayIntent.GUILD_MEMBERS)
+                .enableIntents(GatewayIntent.GUILD_MEMBERS, GatewayIntent.MESSAGE_CONTENT)
                 // Keep members cached so boosters are known without extra requests
                 .setMemberCachePolicy(MemberCachePolicy.ALL)
                 .setChunkingFilter(ChunkingFilter.ALL)
@@ -68,10 +70,18 @@ public final class BoostBot {
                 Commands.slash("role", "Снять с человека все роли")
                         .setGuildOnly(true)
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
-                        .addOption(OptionType.USER, "человек", "С кого снять роли", true)
+                        .addOption(OptionType.USER, "человек", "С кого снять роли", true),
+                Commands.slash("roles", "Вернуть человеку роли, снятые командой /role")
+                        .setGuildOnly(true)
+                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
+                        .addOption(OptionType.USER, "человек", "Кому вернуть роли", true),
+                Commands.slash("telegram-link", "Подключить этот Discord к личным Telegram-логам")
+                        .setGuildOnly(true)
+                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
         ).queue();
 
         jda.awaitReady();
+        telegramLogger.start(jda);
         GreenDigits.init(jda);
         listener.startAutoRefresh(jda);
         System.out.println("Бот запущен как " + jda.getSelfUser().getAsTag());
