@@ -62,7 +62,7 @@ public final class TelegramLogger implements AutoCloseable {
     /** Start polling only for the one-time /start pairing flow; normal logging is send-only. */
     public synchronized void start(JDA api) {
         jda = api;
-        token = System.getenv("TELEGRAM_BOT_TOKEN");
+        token = BotCredentials.get("TELEGRAM_BOT_TOKEN");
         if (token == null || token.isBlank()) {
             token = null;
             System.out.println("Telegram-логи отключены: не задан TELEGRAM_BOT_TOKEN.");
