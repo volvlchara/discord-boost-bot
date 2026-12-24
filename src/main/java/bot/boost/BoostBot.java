@@ -26,6 +26,7 @@ public final class BoostBot {
             String v = System.getenv(key);
             if (v != null && !v.isBlank()) { token = v.trim(); break; }
         }
+        if (token == null) token = BotCredentials.get("DISCORD_BOT_TOKEN");
         // Or from token.txt next to the jar (the file holds just the token)
         if (token == null) {
             Path file = Path.of("token.txt");
