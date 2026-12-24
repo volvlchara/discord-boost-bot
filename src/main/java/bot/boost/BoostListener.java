@@ -135,10 +135,16 @@ public final class BoostListener extends ListenerAdapter {
     }
 
     private AuditLogEntry latestAudit(Guild guild, ActionType type, long targetId) {
+        return latestAudit(guild, type, targetId, null);
+    }
+
+    private AuditLogEntry latestAudit(Guild guild, ActionType type, long targetId,
+                                      net.dv8tion.jda.api.audit.AuditLogKey requiredChange) {
         try {
             for (AuditLogEntry entry : guild.retrieveAuditLogs().type(type).limit(5).complete()) {
                 if (entry.getTargetIdLong() == targetId
-                        && Math.abs(System.currentTimeMillis() - entry.getTimeCreated().toEpochSecond() * 1000L) < 20_000) {
+                        && Math.abs(System.currentTimeMillis() - entry.getTimeCreated().toEpochSecond() * 1000L) < 20_000
+                        && (requiredChange == null || entry.getChangeByKey(requiredChange) != null)) {
                     return entry;
                 }
             }
@@ -458,9 +464,11 @@ public final class BoostListener extends ListenerAdapter {
     public void onGuildMemberUpdateTimeOut(GuildMemberUpdateTimeOutEvent event) {
         if (event.getNewTimeOutEnd() == null) return;
         String until = "<t:" + event.getNewTimeOutEnd().toEpochSecond() + ":F>";
+        AuditLogEntry entry = latestAudit(event.getGuild(), ActionType.MEMBER_UPDATE, event.getUser().getIdLong(),
+                net.dv8tion.jda.api.audit.AuditLogKey.MEMBER_TIME_OUT);
         String body = "<b>Discord • " + TelegramLogger.escape(event.getGuild().getName()) + "</b>\n"
                 + "<b>Участник</b>\n" + userLink(event.getMember().getUser()) + "\n"
-                + "<b>До</b>\n" + until + "\n#таймаут #модерация";
+                + "<b>До</b>\n" + until + "\n" + moderatorLine(entry) + "\n#таймаут #модерация";
         log("Участнику выдан таймаут", body,
                 new String[][]{{"Профиль", profileButton(event.getUser().getIdLong())}});
     }
