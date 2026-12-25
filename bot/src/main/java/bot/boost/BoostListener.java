@@ -12,6 +12,7 @@ import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.events.channel.ChannelDeleteEvent;
 import net.dv8tion.jda.api.events.guild.GuildBanEvent;
 import net.dv8tion.jda.api.events.guild.GuildAuditLogEntryCreateEvent;
+import net.dv8tion.jda.api.events.guild.GuildJoinEvent;
 import net.dv8tion.jda.api.events.guild.GuildUnbanEvent;
 import net.dv8tion.jda.api.events.guild.member.GuildMemberJoinEvent;
 import net.dv8tion.jda.api.events.guild.member.GuildMemberRemoveEvent;
@@ -711,6 +712,11 @@ public final class BoostListener extends ListenerAdapter {
                 + "<b>ID</b>\n<code>" + member.getId() + "</code>\n#вход #участник";
         log("Участник присоединился", body,
                 new String[][]{{"Профиль", profileButton(member.getIdLong())}});
+    }
+
+    @Override
+    public void onGuildJoin(GuildJoinEvent event) {
+        BoostBot.registerPrivateMessageCommand(event.getGuild());
     }
 
     @Override

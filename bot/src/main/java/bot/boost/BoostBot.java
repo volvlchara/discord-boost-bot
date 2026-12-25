@@ -11,6 +11,8 @@ import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.utils.ChunkingFilter;
 import net.dv8tion.jda.api.utils.MemberCachePolicy;
+import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.interactions.commands.build.CommandData;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -77,19 +79,27 @@ public final class BoostBot {
                         .setGuildOnly(true)
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
                         .addOption(OptionType.USER, "человек", "Кому вернуть роли", true),
-                Commands.slash("pm", "Отправить участнику личное сообщение от администрации")
-                        .setGuildOnly(true)
-                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
-                        .addOption(OptionType.USER, "человек", "Кому написать", true),
                 Commands.slash("telegram-link", "Подключить этот Discord к личным Telegram-логам")
                         .setGuildOnly(true)
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
         ).queue();
 
         jda.awaitReady();
+        for (Guild guild : jda.getGuilds()) registerPrivateMessageCommand(guild);
         telegramLogger.start(jda);
         GreenDigits.init(jda);
         listener.startAutoRefresh(jda);
         System.out.println("Бот запущен как " + jda.getSelfUser().getAsTag());
+    }
+
+    static void registerPrivateMessageCommand(Guild guild) {
+        CommandData command = Commands.slash("pm", "Отправить участнику личное сообщение от администрации")
+                .setGuildOnly(true)
+                .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
+                .addOption(OptionType.USER, "человек", "Кому написать", true);
+        guild.upsertCommand(command).queue(
+                ignored -> System.out.println("Команда /pm зарегистрирована на сервере " + guild.getName()),
+                error -> System.err.println("Не удалось зарегистрировать /pm на сервере "
+                        + guild.getName() + ": " + error.getMessage()));
     }
 }
