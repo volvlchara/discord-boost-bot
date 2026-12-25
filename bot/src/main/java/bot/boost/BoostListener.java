@@ -1,6 +1,7 @@
 package bot.boost;
 
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.audit.ActionType;
 import net.dv8tion.jda.api.audit.AuditLogEntry;
@@ -22,17 +23,27 @@ import net.dv8tion.jda.api.events.guild.update.GuildUpdateBoostCountEvent;
 import net.dv8tion.jda.api.events.guild.voice.GuildVoiceUpdateEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
 import net.dv8tion.jda.api.events.message.MessageDeleteEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.events.message.MessageUpdateEvent;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
+import net.dv8tion.jda.api.interactions.components.ActionRow;
+import net.dv8tion.jda.api.interactions.components.buttons.Button;
+import net.dv8tion.jda.api.interactions.components.text.TextInput;
+import net.dv8tion.jda.api.interactions.components.text.TextInputStyle;
+import net.dv8tion.jda.api.interactions.modals.Modal;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.requests.ErrorResponse;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -45,6 +56,8 @@ import java.util.concurrent.TimeUnit;
 public final class BoostListener extends ListenerAdapter {
 
     private static final long REFRESH_MINUTES = 10;
+    private static final DateTimeFormatter MOSCOW_TIME =
+            DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.of("Europe/Moscow"));
 
     private final Storage storage;
     private volatile TelegramLogger telegram;
@@ -93,6 +106,7 @@ public final class BoostListener extends ListenerAdapter {
             case "deleteboost" -> handleDelete(event, guild);
             case "role" -> handleRole(event, guild);
             case "roles" -> handleRestoreRoles(event, guild);
+            case "pm" -> handlePrivateMessage(event, guild);
             case "telegram-link" -> handleTelegramLink(event);
             case "boosts-goal" -> {
                 int goal = Math.max(1, event.getOption("цель").getAsInt());
@@ -117,6 +131,187 @@ public final class BoostListener extends ListenerAdapter {
         event.reply("Откройте личный чат с вашим Telegram-ботом, нажмите Start и отправьте ему:\n"
                         + "`/start " + code + "`\nКод действует 10 минут.")
                 .setEphemeral(true).queue();
+    }
+
+    private void handlePrivateMessage(SlashCommandInteractionEvent event, Guild guild) {
+        Member target = event.getOption("человек").getAsMember();
+        if (target == null) {
+            event.reply("Выбери участника этого сервера.").setEphemeral(true).queue();
+            return;
+        }
+        event.replyModal(buildPrivateMessageModal(
+                "pmcompose:" + guild.getId() + ":" + target.getId(),
+                "Новое сообщение участнику", "Сообщение", "Напиши личное сообщение участнику"))
+                .queue();
+    }
+
+    private static Modal buildPrivateMessageModal(String id, String title, String bodyLabel, String bodyHint) {
+        TextInput subject = TextInput.create("subject", "Тема", TextInputStyle.SHORT)
+                .setPlaceholder("Например: вопрос по серверу")
+                .setRequired(false)
+                .setMaxLength(80)
+                .build();
+        TextInput body = TextInput.create("body", bodyLabel, TextInputStyle.PARAGRAPH)
+                .setPlaceholder(bodyHint)
+                .setRequired(true)
+                .setMaxLength(500)
+                .build();
+        return Modal.create(id, title)
+                .addComponents(ActionRow.of(subject), ActionRow.of(body))
+                .build();
+    }
+
+    @Override
+    public void onModalInteraction(ModalInteractionEvent event) {
+        String id = event.getModalId();
+        if (id.startsWith("pmcompose:")) {
+            handlePrivateMessageCompose(event);
+        } else if (id.startsWith("pmreply:")) {
+            handlePrivateMessageReply(event);
+        }
+    }
+
+    private void handlePrivateMessageCompose(ModalInteractionEvent event) {
+        String[] parts = event.getModalId().split(":");
+        Guild guild = event.getGuild();
+        Member admin = event.getMember();
+        if (parts.length != 3 || guild == null || admin == null
+                || !admin.hasPermission(Permission.ADMINISTRATOR)
+                || !guild.getId().equals(parts[1])) {
+            event.reply("Не удалось проверить команду. Открой форму заново через `/pm`.")
+                    .setEphemeral(true).queue();
+            return;
+        }
+        Member target = guild.getMemberById(parts[2]);
+        if (target == null || target.getUser().isBot()) {
+            event.reply("Этого участника нет на сервере или это бот.")
+                    .setEphemeral(true).queue();
+            return;
+        }
+
+        String subject = event.getValue("subject") == null
+                ? "" : event.getValue("subject").getAsString().trim();
+        String body = event.getValue("body").getAsString().trim();
+        if (body.isBlank()) {
+            event.reply("Напиши текст сообщения.").setEphemeral(true).queue();
+            return;
+        }
+
+        event.deferReply(true).queue();
+        Storage.PrivateMessage message = new Storage.PrivateMessage();
+        message.id = UUID.randomUUID().toString().replace("-", "");
+        message.guildId = guild.getIdLong();
+        message.recipientId = target.getIdLong();
+        message.senderId = event.getUser().getIdLong();
+        message.guildName = guild.getName();
+        message.recipientName = target.getEffectiveName();
+        message.senderName = event.getUser().getName();
+        message.subject = subject;
+        message.message = body;
+        message.sentAt = System.currentTimeMillis();
+
+        target.getUser().openPrivateChannel().queue(channel ->
+                channel.sendMessageEmbeds(privateMessageEmbed(message))
+                        .setComponents(privateMessageButtons(message))
+                        .queue(sent -> {
+                            storage.savePrivateMessage(message);
+                            event.getHook().sendMessage("Личное сообщение отправлено "
+                                    + target.getAsMention() + ".").queue();
+                        }, error -> event.getHook().sendMessage(
+                                "Не получилось отправить сообщение. Возможно, у участника закрыты личные сообщения.")
+                                .queue()),
+                error -> event.getHook().sendMessage(
+                        "Не получилось открыть личные сообщения участника. Возможно, он запретил сообщения от ботов.")
+                        .queue());
+    }
+
+    private static net.dv8tion.jda.api.entities.MessageEmbed privateMessageEmbed(Storage.PrivateMessage message) {
+        EmbedBuilder embed = new EmbedBuilder()
+                .setColor(0x6658E8)
+                .setTitle("Новое сообщение от администрации сервера")
+                .setDescription("Привет, **" + message.recipientName + "**!")
+                .addField("Сервер", message.guildName, true)
+                .addField("Отправил", message.senderName, true)
+                .setFooter("Отправлено командой /pm • "
+                        + MOSCOW_TIME.format(Instant.ofEpochMilli(message.sentAt)));
+        if (message.subject != null && !message.subject.isBlank()) {
+            embed.addField("Тема", message.subject, false);
+        }
+        embed.addField("Сообщение", message.message, false);
+        return embed.build();
+    }
+
+    private static ActionRow privateMessageButtons(Storage.PrivateMessage message) {
+        String prefix = "pm:" + message.guildId + ":" + message.id + ":";
+        return ActionRow.of(
+                Button.primary(prefix + "reply", "Ответить"),
+                Button.secondary(prefix + "read", "Прочитано"));
+    }
+
+    private void handlePrivateMessageReply(ModalInteractionEvent event) {
+        String[] parts = event.getModalId().split(":");
+        if (parts.length != 3) {
+            event.reply("Не удалось найти это сообщение.").setEphemeral(true).queue();
+            return;
+        }
+        long guildId;
+        try {
+            guildId = Long.parseLong(parts[1]);
+        } catch (NumberFormatException error) {
+            event.reply("Не удалось найти это сообщение.").setEphemeral(true).queue();
+            return;
+        }
+        Storage.PrivateMessage message = storage.getPrivateMessage(guildId, parts[2]);
+        if (message == null || event.getUser().getIdLong() != message.recipientId) {
+            event.reply("У тебя нет доступа к этому сообщению.").setEphemeral(true).queue();
+            return;
+        }
+        if (message.reply != null) {
+            event.reply("Ответ уже отправлен. Если нужно написать ещё, попроси администрацию отправить новое сообщение.")
+                    .setEphemeral(true).queue();
+            return;
+        }
+        String subject = event.getValue("subject") == null
+                ? "" : event.getValue("subject").getAsString().trim();
+        String body = event.getValue("body").getAsString().trim();
+        if (body.isBlank()) {
+            event.reply("Напиши текст ответа.").setEphemeral(true).queue();
+            return;
+        }
+
+        if (!storage.recordPrivateMessageReply(guildId, message.id, subject, body, System.currentTimeMillis())) {
+            event.reply("Ответ на это сообщение уже отправлен.").setEphemeral(true).queue();
+            return;
+        }
+        message = storage.getPrivateMessage(guildId, message.id);
+
+        event.reply("Ответ отправлен администрации сервера.").setEphemeral(true).queue();
+        sendReplyToAdmin(event.getJDA(), message);
+        TelegramLogger logger = telegram;
+        if (logger != null) logger.sendPrivateMessageReply(message);
+    }
+
+    private static void sendReplyToAdmin(JDA jda, Storage.PrivateMessage message) {
+        jda.retrieveUserById(message.senderId).queue(admin -> {
+            EmbedBuilder embed = new EmbedBuilder()
+                    .setColor(0x48B88A)
+                    .setTitle("Ответ участника на личное сообщение")
+                    .setDescription("Ответил **" + message.recipientName + "**")
+                    .addField("Сервер", message.guildName, true)
+                    .setFooter(MOSCOW_TIME.format(Instant.ofEpochMilli(message.repliedAt)));
+            if (message.subject != null && !message.subject.isBlank()) {
+                embed.addField("Тема сообщения", message.subject, false);
+            }
+            embed.addField("Ты отправил", message.message, false);
+            if (message.replySubject != null && !message.replySubject.isBlank()) {
+                embed.addField("Тема ответа", message.replySubject, false);
+            }
+            embed.addField("Ответ", message.reply, false);
+            admin.openPrivateChannel().queue(channel ->
+                    channel.sendMessageEmbeds(embed.build()).queue(null,
+                            error -> System.err.println("Не удалось доставить ответ администратору в Discord.")),
+                    error -> System.err.println("Не удалось открыть личные сообщения администратора."));
+        }, error -> System.err.println("Не удалось найти администратора для личного ответа."));
     }
 
     private void log(String title, String body, String[][] buttons) {
@@ -432,6 +627,10 @@ public final class BoostListener extends ListenerAdapter {
     @Override
     public void onButtonInteraction(ButtonInteractionEvent event) {
         String id = event.getComponentId();
+        if (id.startsWith("pm:")) {
+            handlePrivateMessageButton(event, id);
+            return;
+        }
         if (!id.equals(ServerLinks.PREV_ID) && !id.equals(ServerLinks.NEXT_ID)) return;
         Guild guild = event.getGuild();
         if (guild == null) return;
@@ -441,6 +640,41 @@ public final class BoostListener extends ListenerAdapter {
         pages.put(guild.getIdLong(), next);
         event.editMessageEmbeds(BoostEmbed.build(guild, goalFor(guild), next))
                 .setComponents(ServerLinks.rows(total)).queue();
+    }
+
+    private void handlePrivateMessageButton(ButtonInteractionEvent event, String componentId) {
+        String[] parts = componentId.split(":");
+        if (parts.length != 4) {
+            event.reply("Эта кнопка устарела.").setEphemeral(true).queue();
+            return;
+        }
+        long guildId;
+        try {
+            guildId = Long.parseLong(parts[1]);
+        } catch (NumberFormatException error) {
+            event.reply("Эта кнопка устарела.").setEphemeral(true).queue();
+            return;
+        }
+        Storage.PrivateMessage message = storage.getPrivateMessage(guildId, parts[2]);
+        if (message == null || event.getUser().getIdLong() != message.recipientId) {
+            event.reply("У тебя нет доступа к этой кнопке.").setEphemeral(true).queue();
+            return;
+        }
+        if (parts[3].equals("reply")) {
+            if (message.reply != null) {
+                event.reply("Ответ на это сообщение уже отправлен.").setEphemeral(true).queue();
+                return;
+            }
+            event.replyModal(buildPrivateMessageModal(
+                    "pmreply:" + guildId + ":" + message.id,
+                    "Ответ администрации", "Твой ответ", "Напиши ответ для администрации"))
+                    .queue();
+        } else if (parts[3].equals("read")) {
+            storage.markPrivateMessageRead(guildId, message.id);
+            event.reply("Сообщение отмечено как прочитанное.").setEphemeral(true).queue();
+        } else {
+            event.reply("Неизвестное действие.").setEphemeral(true).queue();
+        }
     }
 
     @Override

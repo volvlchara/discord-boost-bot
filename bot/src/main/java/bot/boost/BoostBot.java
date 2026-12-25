@@ -43,7 +43,7 @@ public final class BoostBot {
 
         Storage storage = new Storage(Path.of("data", "settings.json"));
         BoostListener listener = new BoostListener(storage);
-        TelegramLogger telegramLogger = new TelegramLogger(Path.of("data", "telegram-chat-id.txt"));
+        TelegramLogger telegramLogger = new TelegramLogger(Path.of("data", "telegram-chat-id.txt"), storage);
         listener.setTelegramLogger(telegramLogger);
 
         JDA jda = JDABuilder.createDefault(token)
@@ -77,6 +77,10 @@ public final class BoostBot {
                         .setGuildOnly(true)
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
                         .addOption(OptionType.USER, "человек", "Кому вернуть роли", true),
+                Commands.slash("pm", "Отправить участнику личное сообщение от администрации")
+                        .setGuildOnly(true)
+                        .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
+                        .addOption(OptionType.USER, "человек", "Кому написать", true),
                 Commands.slash("telegram-link", "Подключить этот Discord к личным Telegram-логам")
                         .setGuildOnly(true)
                         .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
