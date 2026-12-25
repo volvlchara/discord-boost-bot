@@ -6,6 +6,7 @@ import net.dv8tion.jda.api.OnlineStatus;
 import net.dv8tion.jda.api.entities.Activity;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.Commands;
+import net.dv8tion.jda.api.interactions.commands.build.OptionData;
 import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.requests.GatewayIntent;
@@ -96,7 +97,10 @@ public final class BoostBot {
         CommandData command = Commands.slash("pm", "Отправить участнику личное сообщение от администрации")
                 .setGuildOnly(true)
                 .setDefaultPermissions(DefaultMemberPermissions.enabledFor(Permission.ADMINISTRATOR))
-                .addOption(OptionType.USER, "человек", "Кому написать", true);
+                .addOptions(
+                        new OptionData(OptionType.USER, "человек", "Кому написать", true),
+                        new OptionData(OptionType.STRING, "сообщение", "Текст сообщения", true).setMaxLength(500),
+                        new OptionData(OptionType.STRING, "тема", "Необязательная тема", false).setMaxLength(80));
         guild.upsertCommand(command).queue(
                 ignored -> System.out.println("Команда /pm зарегистрирована на сервере " + guild.getName()),
                 error -> System.err.println("Не удалось зарегистрировать /pm на сервере "

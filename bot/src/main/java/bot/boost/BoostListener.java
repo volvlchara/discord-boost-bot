@@ -140,61 +140,15 @@ public final class BoostListener extends ListenerAdapter {
             event.reply("Выбери участника этого сервера.").setEphemeral(true).queue();
             return;
         }
-        event.replyModal(buildPrivateMessageModal(
-                "pmcompose:" + guild.getId() + ":" + target.getId(),
-                "Новое сообщение участнику", "Сообщение", "Напиши личное сообщение участнику"))
-                .queue();
-    }
-
-    private static Modal buildPrivateMessageModal(String id, String title, String bodyLabel, String bodyHint) {
-        TextInput subject = TextInput.create("subject", "Тема", TextInputStyle.SHORT)
-                .setPlaceholder("Например: вопрос по серверу")
-                .setRequired(false)
-                .setMaxLength(80)
-                .build();
-        TextInput body = TextInput.create("body", bodyLabel, TextInputStyle.PARAGRAPH)
-                .setPlaceholder(bodyHint)
-                .setRequired(true)
-                .setMaxLength(500)
-                .build();
-        return Modal.create(id, title)
-                .addComponents(ActionRow.of(subject), ActionRow.of(body))
-                .build();
-    }
-
-    @Override
-    public void onModalInteraction(ModalInteractionEvent event) {
-        String id = event.getModalId();
-        if (id.startsWith("pmcompose:")) {
-            handlePrivateMessageCompose(event);
-        } else if (id.startsWith("pmreply:")) {
-            handlePrivateMessageReply(event);
-        }
-    }
-
-    private void handlePrivateMessageCompose(ModalInteractionEvent event) {
-        String[] parts = event.getModalId().split(":");
-        Guild guild = event.getGuild();
-        Member admin = event.getMember();
-        if (parts.length != 3 || guild == null || admin == null
-                || !admin.hasPermission(Permission.ADMINISTRATOR)
-                || !guild.getId().equals(parts[1])) {
-            event.reply("Не удалось проверить команду. Открой форму заново через `/pm`.")
-                    .setEphemeral(true).queue();
+        if (target.getUser().isBot()) {
+            event.reply("Нельзя отправить личное сообщение другому боту.").setEphemeral(true).queue();
             return;
         }
-        Member target = guild.getMemberById(parts[2]);
-        if (target == null || target.getUser().isBot()) {
-            event.reply("Этого участника нет на сервере или это бот.")
-                    .setEphemeral(true).queue();
-            return;
-        }
-
-        String subject = event.getValue("subject") == null
-                ? "" : event.getValue("subject").getAsString().trim();
-        String body = event.getValue("body").getAsString().trim();
+        String body = event.getOption("сообщение").getAsString().trim();
+        String subject = event.getOption("тема") == null
+                ? "" : event.getOption("тема").getAsString().trim();
         if (body.isBlank()) {
-            event.reply("Напиши текст сообщения.").setEphemeral(true).queue();
+            event.reply("Напиши текст сообщения в поле «сообщение».").setEphemeral(true).queue();
             return;
         }
 
@@ -224,6 +178,30 @@ public final class BoostListener extends ListenerAdapter {
                 error -> event.getHook().sendMessage(
                         "Не получилось открыть личные сообщения участника. Возможно, он запретил сообщения от ботов.")
                         .queue());
+    }
+
+    private static Modal buildPrivateMessageModal(String id, String title, String bodyLabel, String bodyHint) {
+        TextInput subject = TextInput.create("subject", "Тема", TextInputStyle.SHORT)
+                .setPlaceholder("Например: вопрос по серверу")
+                .setRequired(false)
+                .setMaxLength(80)
+                .build();
+        TextInput body = TextInput.create("body", bodyLabel, TextInputStyle.PARAGRAPH)
+                .setPlaceholder(bodyHint)
+                .setRequired(true)
+                .setMaxLength(500)
+                .build();
+        return Modal.create(id, title)
+                .addComponents(ActionRow.of(subject), ActionRow.of(body))
+                .build();
+    }
+
+    @Override
+    public void onModalInteraction(ModalInteractionEvent event) {
+        String id = event.getModalId();
+        if (id.startsWith("pmreply:")) {
+            handlePrivateMessageReply(event);
+        }
     }
 
     private static net.dv8tion.jda.api.entities.MessageEmbed privateMessageEmbed(Storage.PrivateMessage message) {
